@@ -77,6 +77,16 @@ create table dbo.generated_users (
             Assert.True(await GeneratedUserCrud.ExistsAsync(connection, 1, DbDialectKind.SqlServer));
             Assert.Equal(1, await GeneratedUserCrud.CountAsync(connection, DbDialectKind.SqlServer));
 
+            // conditional delete via generated CRUD (SqlCondition -> DELETE ... WHERE)
+            Assert.Equal(1, await GeneratedUserCrud.InsertAsync(
+                connection,
+                new GeneratedUser { Name = "bob", CreatedAt = new DateTime(2026, 3, 3) },
+                DbDialectKind.SqlServer));
+            Assert.Equal(1, await GeneratedUserCrud.DeleteAsync(
+                connection,
+                Tables.GeneratedUser.Name.Eq("bob"),
+                DbDialectKind.SqlServer));
+
             Assert.Equal(1, await GeneratedUserCrud.DeleteByIdAsync(connection, 1, DbDialectKind.SqlServer));
             Assert.False(await GeneratedUserCrud.ExistsAsync(connection, 1, DbDialectKind.SqlServer));
         }

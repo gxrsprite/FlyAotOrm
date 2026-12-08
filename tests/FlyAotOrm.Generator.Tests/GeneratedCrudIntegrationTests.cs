@@ -423,6 +423,13 @@ create table generated_users (
             Assert.True(await GeneratedUserCrud.ExistsAsync(connection, 1, DbDialectKind.PostgreSql));
             Assert.Equal(2, await GeneratedUserCrud.CountAsync(connection, DbDialectKind.PostgreSql));
 
+            // conditional delete via generated CRUD (SqlCondition -> DELETE ... WHERE)
+            Assert.Equal(1, await GeneratedUserCrud.DeleteAsync(
+                connection,
+                Tables.GeneratedUser.Name.Eq("bob"),
+                DbDialectKind.PostgreSql));
+            Assert.Equal(1, await GeneratedUserCrud.CountAsync(connection, DbDialectKind.PostgreSql));
+
             var deleted = await GeneratedUserCrud.DeleteByIdAsync(connection, 1, DbDialectKind.PostgreSql);
             Assert.Equal(1, deleted);
             Assert.False(await GeneratedUserCrud.ExistsAsync(connection, 1, DbDialectKind.PostgreSql));
