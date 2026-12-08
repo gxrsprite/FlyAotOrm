@@ -71,6 +71,8 @@ public partial class User
         Assert.Contains("DbConnection connection", text);
         Assert.Contains("ExecuteNonQueryAsync", text);
         Assert.Contains("UserTable.Materialize(reader)", text);
+        Assert.Contains("DeleteAsync(global::System.Data.Common.DbConnection connection, global::FlyAotOrm.SqlCondition condition", text);
+        Assert.Contains("db.DeleteAsync(new UserTable(), condition, cancellationToken)", text);
         Assert.DoesNotContain("SqlMapper", text);
         AssertMatchesSnapshot("UserMetadata.g.cs", text);
     }
@@ -119,7 +121,11 @@ public partial interface IUserRepository
     Task<User?> GetByIdAsync(long id, CancellationToken cancellationToken = default);
 
     [SqlExecute("delete from users where id = @id")]
-    Task<int> DeleteAsync(long id);
+    Task<int> DeleteBySqlAsync(long id);
+
+    Task<int> DeleteAsync(SqlCondition condition, CancellationToken cancellationToken = default);
+
+    Task<int> DeleteAsync(long id, CancellationToken cancellationToken = default);
 }
 """;
 
@@ -138,6 +144,10 @@ public partial interface IUserRepository
         Assert.Contains("return _db.SelectAny(global::Demo.Tables.User).Where(global::Demo.Tables.User.IsDeleted.Eq(false)).And(global::Demo.UserFilters.Active());", text);
         Assert.Contains("public UserRepository(DbConnection connection, global::FlyAotOrm.DbDialectKind dialect, DbTransaction? transaction = null)", text);
         Assert.Contains("ExecuteNonQueryAsync", text);
+        Assert.Contains("public async global::System.Threading.Tasks.Task<int> DeleteAsync(global::FlyAotOrm.SqlCondition condition, global::System.Threading.CancellationToken cancellationToken = default)", text);
+        Assert.Contains("return await _db.DeleteAsync(global::Demo.Tables.User, condition, cancellationToken).ConfigureAwait(false);", text);
+        Assert.Contains("public async global::System.Threading.Tasks.Task<int> DeleteAsync(long id, global::System.Threading.CancellationToken cancellationToken = default)", text);
+        Assert.Contains("return await _db.DeleteAsync(global::Demo.Tables.User, global::Demo.Tables.User.Id.Eq(id), cancellationToken).ConfigureAwait(false);", text);
         Assert.Contains("Materialize<global::Demo.User>(reader)", text);
         Assert.Contains("ExecuteReaderAsync(cancellationToken)", text);
         Assert.Contains("ReadAsync(cancellationToken)", text);

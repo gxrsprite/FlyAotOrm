@@ -8,4 +8,7 @@ public interface ISqlRenderer
 
     RenderedSql RenderAny(SelectNode node)
         => RenderCount(node);
+
+    RenderedSql RenderDelete(SelectNode node)
+        => throw new NotSupportedException("Conditional delete is not supported by this renderer.");
 }

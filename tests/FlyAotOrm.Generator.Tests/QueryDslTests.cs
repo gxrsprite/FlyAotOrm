@@ -1132,6 +1132,47 @@ insert into users(id, name, created_at) values
         Assert.Equal(new long[] { 3, 1 }, rows.Select(static row => row.Id).ToArray());
     }
 
+    [Theory]
+    [InlineData(DbDialectKind.Sqlite)]
+    [InlineData(DbDialectKind.PostgreSql)]
+    [InlineData(DbDialectKind.MySql)]
+    [InlineData(DbDialectKind.SqlServer)]
+    [InlineData(DbDialectKind.NovaDb)]
+    public void RendersConditionalDeleteAcrossDialects(DbDialectKind dialect)
+    {
+        var users = new TestUserTable();
+        var db = new FlyDb(new SqliteConnection("Data Source=:memory:"), dialect);
+
+        var rendered = db.RenderDelete(users, users.Name.Eq("alice"));
+
+        var expected = dialect is DbDialectKind.SqlServer
+            ? "delete from [users] where [users].[name] = @p0"
+            : dialect is DbDialectKind.Sqlite or DbDialectKind.PostgreSql
+                ? "delete from \"users\" where \"users\".\"name\" = @p0"
+                : "delete from `users` where `users`.`name` = @p0";
+        Assert.Equal(expected, rendered.Sql);
+        Assert.Equal("alice", Assert.Single(rendered.Parameters).Value);
+    }
+
+    [Fact]
+    public async Task ConditionalDelete_RemovesOnlyMatchingRows()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using (var setup = connection.CreateCommand())
+        {
+            setup.CommandText = "create table users (id integer primary key, name text, created_at text); insert into users values (1,'alice','2026-01-01'),(2,'bob','2026-01-02');";
+            await setup.ExecuteNonQueryAsync();
+        }
+
+        var users = new TestUserTable();
+        var db = new FlyDb(connection, DbDialectKind.Sqlite);
+        var affected = await db.DeleteAsync(users, users.Name.Eq("alice"));
+
+        Assert.Equal(1, affected);
+        Assert.Equal("bob", Assert.Single(await db.Select(users).ToListAsync()).Name);
+    }
+
     private sealed class TestUserTable : DbTable<TestUser>
     {
         public TestUserTable() : base("users", "User", Materialize)

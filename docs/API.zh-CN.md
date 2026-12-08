@@ -224,6 +224,9 @@ await UserCrud.UpdateAsync(connection, user);
 
 await UserCrud.DeleteByIdAsync(connection, id);
 
+// 条件删除：复用 Query DSL 的 SqlCondition，返回受影响行数
+await UserCrud.DeleteAsync(connection, Tables.User.Status.Eq(0));
+
 var exists = await UserCrud.ExistsAsync(connection, id);
 
 var count = await UserCrud.CountAsync(connection);
@@ -375,6 +378,11 @@ where id = @id
 
     [SqlScalar("select count(1) from users")]
     Task<long> CountAsync();
+
+    // 生成式删除，作用于 Query<User> 绑定的实体
+    Task<int> DeleteAsync(SqlCondition condition, CancellationToken cancellationToken = default);
+
+    Task<int> DeleteAsync(long id, CancellationToken cancellationToken = default);
 }
 ```
 
@@ -387,6 +395,8 @@ Repository 规则：
 - 修改语句使用 `[SqlExecute]`，返回 `Task<int>`。
 - SQL 参数必须能在方法参数里找到同名参数。
 - `CancellationToken` 会自动传给 ADO.NET async 方法，不要求出现在 SQL 里。
+- `DeleteAsync(SqlCondition)` / `DeleteAsync(TKey)` 无需 SQL 特性，会生成条件删除/主键删除；仓储必须声明至少一个 `Query<TEntity>` 入口以确定实体，主键删除要求实体有 `[DbKey]`。
+- `DeleteAsync` 使用与仓储相同的方言、连接和事务。条件删除只支持主表条件，不支持跨表 join 条件。
 
 ## 诊断
 
@@ -405,6 +415,7 @@ Repository 规则：
 | `DORM011` | Repository 方法既没有 SQL 特性，也不是合法 Query DSL 入口 |
 | `DORM012` | Repository 方法同时声明了多个 SQL 特性 |
 | `DORM013` | Repository SQL 方法返回类型不支持 |
+| `DORM014` | Repository `DeleteAsync` 签名不合法，或仓储没有 Query 入口确定实体 |
 
 ## 设计边界
 

@@ -122,6 +122,14 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    private static readonly DiagnosticDescriptor RepositoryDeleteInvalid = new(
+        id: "DORM014",
+        title: "Repository DeleteAsync signature is invalid",
+        messageFormat: "Repository DeleteAsync method '{0}' must return Task<int>, take one SqlCondition or primary-key value plus an optional CancellationToken, and the repository must declare a Query<TEntity>/CountQuery<TEntity>/AnyQuery<TEntity> entry point to identify the entity",
+        category: "FlyAotOrm.Repository",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var entities = context.SyntaxProvider
@@ -437,6 +445,10 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
             var methods = ImmutableArray.CreateBuilder<RepositoryMethodModel>();
             var diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
 
+            // A repository binds to one entity via its Query<TEntity> entry point.
+            // DeleteAsync methods use that entity and its [DbKey] column.
+            var (primaryEntity, keyColumnName) = GetPrimaryEntityAndKey(symbol);
+
             foreach (var member in symbol.GetMembers().OfType<IMethodSymbol>())
             {
                 if (member.MethodKind != MethodKind.Ordinary)
@@ -450,6 +462,17 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
                     if (RepositoryMethodModel.TryCreateQueryDsl(member) is { } queryDslMethod)
                     {
                         methods.Add(queryDslMethod);
+                    }
+                    else if (member.Name == "DeleteAsync")
+                    {
+                        if (RepositoryMethodModel.TryCreateDelete(member, primaryEntity, keyColumnName) is { } deleteMethod)
+                        {
+                            methods.Add(deleteMethod);
+                        }
+                        else
+                        {
+                            diagnostics.Add(Diagnostic.Create(RepositoryDeleteInvalid, member.Locations.FirstOrDefault(), member.Name));
+                        }
                     }
                     else if (RepositoryMethodModel.IsQueryDslLikeReturn(member.ReturnType))
                     {
@@ -498,6 +521,37 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
                 Methods: new EquatableArray<RepositoryMethodModel>(methods.ToImmutable()),
                 QueryProjections: new EquatableArray<ProjectionModel>(queryProjections),
                 Diagnostics: new EquatableArray<Diagnostic>(diagnostics.ToImmutable()));
+        }
+
+        /// <summary>
+        /// Finds the first Query/CountQuery/AnyQuery&lt;TEntity&gt; entry point and its [DbKey] property.
+        /// DeleteAsync methods bind to this entity.
+        /// </summary>
+        private static (INamedTypeSymbol? Entity, string? KeyPropertyName) GetPrimaryEntityAndKey(INamedTypeSymbol symbol)
+        {
+            foreach (var member in symbol.GetMembers().OfType<IMethodSymbol>())
+            {
+                if (RepositoryMethodModel.TryCreateQueryDsl(member) is not { } queryDsl ||
+                    member.ReturnType is not INamedTypeSymbol named ||
+                    named.TypeArguments.Length != 1 ||
+                    named.TypeArguments[0] is not INamedTypeSymbol entity ||
+                    !RepositoryMethodModel.IsDbTableEntity(entity))
+                {
+                    continue;
+                }
+
+                foreach (var property in entity.GetMembers().OfType<IPropertySymbol>())
+                {
+                    if (property.GetAttributes().Any(static attr => attr.AttributeClass?.ToDisplayString() == "FlyAotOrm.DbKeyAttribute"))
+                    {
+                        return (entity, property.Name);
+                    }
+                }
+
+                return (entity, null);
+            }
+
+            return (null, null);
         }
 
         private static SqlAttributeData? GetSqlAttribute(IMethodSymbol method, ImmutableArray<Diagnostic>.Builder diagnostics)
@@ -570,7 +624,9 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
         Query,
         Execute,
         Scalar,
-        QueryDsl
+        QueryDsl,
+        DeleteCondition,
+        DeleteById
     }
 
     private sealed record RepositoryMethodModel(
@@ -584,7 +640,9 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
         string? QueryFactoryMethod,
         string? QueryTableReference,
         string? QueryDefaultFilterExpression,
-        ProjectionModel? QueryProjection)
+        ProjectionModel? QueryProjection,
+        string? DeleteTableReference = null,
+        string? DeleteKeyColumnName = null)
     {
         public static RepositoryMethodModel? TryCreateQueryDsl(IMethodSymbol method)
         {
@@ -627,12 +685,75 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
                 QueryProjection: null);
         }
 
+        public static RepositoryMethodModel? TryCreateDelete(IMethodSymbol method, INamedTypeSymbol? primaryEntity, string? keyPropertyName)
+        {
+            if (!TryGetTaskResult(method.ReturnType, out var taskResult) ||
+                taskResult.SpecialType != SpecialType.System_Int32 ||
+                primaryEntity is null)
+            {
+                return null;
+            }
+
+            var valueParameters = method.Parameters.Where(static p => !IsCancellationToken(p.Type)).ToArray();
+            if (valueParameters.Length != 1)
+            {
+                return null;
+            }
+
+            var valueType = valueParameters[0].Type;
+            var isCondition = valueType.ToDisplayString() == "FlyAotOrm.SqlCondition";
+            if (!isCondition && (keyPropertyName is null || !EntityKeyMatches(method, primaryEntity, keyPropertyName, valueType)))
+            {
+                return null;
+            }
+
+            var entityNamespace = primaryEntity.ContainingNamespace.IsGlobalNamespace
+                ? string.Empty
+                : primaryEntity.ContainingNamespace.ToDisplayString();
+            var tableReference = string.IsNullOrEmpty(entityNamespace)
+                ? $"Tables.{primaryEntity.Name}"
+                : $"global::{entityNamespace}.Tables.{primaryEntity.Name}";
+
+            return new RepositoryMethodModel(
+                Name: method.Name,
+                ReturnType: method.ReturnType.ToDisplayString(FullyQualifiedNullableFormat),
+                ResultType: "int",
+                Kind: isCondition ? SqlMethodKind.DeleteCondition : SqlMethodKind.DeleteById,
+                Sql: string.Empty,
+                Parameters: new EquatableArray<ParameterModel>(method.Parameters
+                    .Select(static parameter => new ParameterModel(
+                        parameter.Name,
+                        parameter.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                        IsCancellationToken(parameter.Type)))
+                    .ToImmutableArray()),
+                IsCollectionResult: false,
+                QueryFactoryMethod: null,
+                QueryTableReference: null,
+                QueryDefaultFilterExpression: null,
+                QueryProjection: null,
+                DeleteTableReference: tableReference,
+                DeleteKeyColumnName: isCondition ? null : keyPropertyName);
+        }
+
+        private static bool EntityKeyMatches(IMethodSymbol method, INamedTypeSymbol entity, string keyPropertyName, ITypeSymbol valueType)
+        {
+            foreach (var property in entity.GetMembers().OfType<IPropertySymbol>())
+            {
+                if (property.Name == keyPropertyName)
+                {
+                    return SymbolEqualityComparer.Default.Equals(property.Type, valueType);
+                }
+            }
+
+            return false;
+        }
+
         public static bool IsQueryDslLikeReturn(ITypeSymbol returnType)
             => returnType is INamedTypeSymbol namedReturnType &&
                namedReturnType.Name is "Query" or "CountQuery" or "AnyQuery" &&
                namedReturnType.ContainingNamespace.ToDisplayString() == "FlyAotOrm";
 
-        private static bool IsDbTableEntity(INamedTypeSymbol entityType)
+        internal static bool IsDbTableEntity(INamedTypeSymbol entityType)
             => entityType.GetAttributes().Any(static attr => attr.AttributeClass?.ToDisplayString() == "FlyAotOrm.DbTableAttribute");
 
         public static RepositoryMethodModel Create(IMethodSymbol method, SqlAttributeData sqlAttribute)
@@ -1294,6 +1415,17 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
             builder.AppendLine($"        AddParameter(command, {Literal(key.PropertyName)}, {DatabaseValue(key, ToParameterName(key.PropertyName))});");
             builder.AppendLine("        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);");
             builder.AppendLine("    }");
+            builder.AppendLine();
+            builder.AppendLine($"    public static async global::System.Threading.Tasks.Task<int> DeleteAsync(global::System.Data.Common.DbConnection connection, global::FlyAotOrm.SqlCondition condition, global::System.Data.Common.DbTransaction? transaction = null, global::System.Threading.CancellationToken cancellationToken = default)");
+            builder.AppendLine("    {");
+            builder.AppendLine("        return await DeleteAsync(connection, condition, global::FlyAotOrm.DbDialectKind.Sqlite, transaction, cancellationToken).ConfigureAwait(false);");
+            builder.AppendLine("    }");
+            builder.AppendLine();
+            builder.AppendLine($"    public static async global::System.Threading.Tasks.Task<int> DeleteAsync(global::System.Data.Common.DbConnection connection, global::FlyAotOrm.SqlCondition condition, global::FlyAotOrm.DbDialectKind dialect, global::System.Data.Common.DbTransaction? transaction = null, global::System.Threading.CancellationToken cancellationToken = default)");
+            builder.AppendLine("    {");
+            builder.AppendLine("        var db = new global::FlyAotOrm.FlyDb(connection, dialect, transaction);");
+            builder.AppendLine($"        return await db.DeleteAsync(new {entity.TypeName}Table(), condition, cancellationToken).ConfigureAwait(false);");
+            builder.AppendLine("    }");
             if (insertColumns.Length > 0)
             {
                 builder.AppendLine();
@@ -1636,6 +1768,21 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
             }
 
             var cancellationToken = method.Parameters.FirstOrDefault(static p => p.IsCancellationToken)?.Name ?? "default(global::System.Threading.CancellationToken)";
+            if (method.Kind is SqlMethodKind.DeleteCondition or SqlMethodKind.DeleteById)
+            {
+                var valueParameter = method.Parameters.First(static p => !p.IsCancellationToken);
+                var condition = method.Kind == SqlMethodKind.DeleteCondition
+                    ? valueParameter.Name
+                    : $"{method.DeleteTableReference}.{method.DeleteKeyColumnName}.Eq({valueParameter.Name})";
+                var deleteParameters = string.Join(", ", method.Parameters.Select(static p =>
+                    p.IsCancellationToken ? $"{p.TypeName} {p.Name} = default" : $"{p.TypeName} {p.Name}"));
+                builder.AppendLine($"    public async {method.ReturnType} {method.Name}({deleteParameters})");
+                builder.AppendLine("    {");
+                builder.AppendLine($"        return await _db.DeleteAsync({method.DeleteTableReference}, {condition}, {cancellationToken}).ConfigureAwait(false);");
+                builder.AppendLine("    }");
+                return;
+            }
+
             builder.AppendLine($"    public async {method.ReturnType} {method.Name}({parameters})");
             builder.AppendLine("    {");
             builder.AppendLine($"        const string sql = {Literal(method.Sql)};");

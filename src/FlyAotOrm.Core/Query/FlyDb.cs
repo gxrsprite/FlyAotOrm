@@ -38,4 +38,24 @@ public sealed class FlyDb
 
     public ProjectionFromBuilder<TProjection> Select<TProjection>()
         => new(this);
+
+    /// <summary>Renders a conditional DELETE statement for the given table and condition.</summary>
+    public RenderedSql RenderDelete<TEntity>(DbTable<TEntity> table, SqlCondition condition)
+        => Renderer.RenderDelete(new SelectNode(
+            table.ToNode(),
+            condition,
+            Array.Empty<JoinNode>(),
+            Array.Empty<SelectedColumn>(),
+            Array.Empty<SqlOrder>(),
+            null,
+            null,
+            InlineParameters: false));
+
+    /// <summary>Executes a conditional DELETE and returns the affected row count.</summary>
+    public async Task<int> DeleteAsync<TEntity>(DbTable<TEntity> table, SqlCondition condition, CancellationToken cancellationToken = default)
+    {
+        var rendered = RenderDelete(table, condition);
+        await using var command = QueryCommands.Create(this, rendered);
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
 }

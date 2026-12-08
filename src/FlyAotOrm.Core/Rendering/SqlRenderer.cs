@@ -67,6 +67,52 @@ public abstract class SqlRenderer : ISqlRenderer
         return builder.ToString();
     }
 
+    public RenderedSql RenderDelete(SelectNode node)
+    {
+        var parameters = new List<SqlParameter>();
+        var builder = new StringBuilder();
+
+        builder.Append("delete from ");
+        builder.Append(Quote(node.Table.TableName));
+        if (node.Where is not null)
+        {
+            // DELETE has no SELECT alias: qualify columns with the real table name.
+            var where = QualifyColumnsForDelete(node.Where, node.Table.Alias, node.Table.TableName);
+            builder.Append(" where ");
+            builder.Append(RenderCondition(where, parameters, node.InlineParameters));
+        }
+
+        return new RenderedSql(builder.ToString(), parameters);
+    }
+
+    /// <summary>
+    /// Rewrites column table aliases to <paramref name="tableName"/>: DELETE statements
+    /// cannot use the SELECT alias (<c>delete from t where t.col</c>, not <c>Alias.col</c>).
+    /// Columns belonging to joined tables are left unchanged (join deletes are not supported).
+    /// </summary>
+    private static SqlCondition QualifyColumnsForDelete(SqlCondition condition, string tableAlias, string tableName)
+    {
+        SqlExpression Qualify(SqlExpression expression) => expression switch
+        {
+            ColumnExpression c when c.TableAlias == tableAlias => new ColumnExpression(tableName, c.ColumnName),
+            _ => expression
+        };
+
+        return condition switch
+        {
+            BinaryCondition b => new BinaryCondition(Qualify(b.Left), b.Operator, Qualify(b.Right)),
+            LikeCondition l => new LikeCondition(Qualify(l.Left), l.Pattern),
+            InCondition i => new InCondition(Qualify(i.Left), i.Values),
+            BetweenCondition b => new BetweenCondition(Qualify(b.Left), b.Lower, b.Upper),
+            NullCondition n => new NullCondition(Qualify(n.Left), n.IsNot),
+            CombinedCondition c => new CombinedCondition(
+                QualifyColumnsForDelete(c.Left, tableAlias, tableName),
+                c.Operator,
+                QualifyColumnsForDelete(c.Right, tableAlias, tableName)),
+            _ => condition
+        };
+    }
+
     protected abstract string Quote(string identifier);
 
     protected virtual string ParameterPrefix => "@";

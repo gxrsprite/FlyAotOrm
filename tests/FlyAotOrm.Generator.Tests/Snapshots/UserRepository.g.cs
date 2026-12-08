@@ -47,12 +47,22 @@ public sealed class UserRepository : global::Demo.IUserRepository
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? Materialize<global::Demo.User>(reader) : default;
     }
 
-    public async global::System.Threading.Tasks.Task<int> DeleteAsync(long id)
+    public async global::System.Threading.Tasks.Task<int> DeleteBySqlAsync(long id)
     {
         const string sql = "delete from users where id = @id";
         await using var command = CreateCommand(sql);
         AddParameter(command, "id", id);
         return await command.ExecuteNonQueryAsync(default(global::System.Threading.CancellationToken)).ConfigureAwait(false);
+    }
+
+    public async global::System.Threading.Tasks.Task<int> DeleteAsync(global::FlyAotOrm.SqlCondition condition, global::System.Threading.CancellationToken cancellationToken = default)
+    {
+        return await _db.DeleteAsync(global::Demo.Tables.User, condition, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async global::System.Threading.Tasks.Task<int> DeleteAsync(long id, global::System.Threading.CancellationToken cancellationToken = default)
+    {
+        return await _db.DeleteAsync(global::Demo.Tables.User, global::Demo.Tables.User.Id.Eq(id), cancellationToken).ConfigureAwait(false);
     }
 
     private DbCommand CreateCommand(string sql)

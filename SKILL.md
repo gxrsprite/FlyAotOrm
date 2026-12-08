@@ -184,12 +184,17 @@ public partial interface IUserRepository
 
     [SqlScalar("select count(1) from users")]
     Task<long> CountAsync();
+
+    Task<int> DeleteAsync(SqlCondition condition, CancellationToken cancellationToken = default);
+    Task<int> DeleteAsync(long id, CancellationToken cancellationToken = default);
 }
 ```
 
 Declare `Query<TEntity> Query()` on a repository interface when the repository should expose the generated entity Query DSL using the same connection and dialect.
 
 Declare no-argument `CountQuery<TEntity>` or `AnyQuery<TEntity>` repository methods when the repository should expose scalar count/existence Query DSL entry points with the same default filters.
+
+Declare `Task<int> DeleteAsync(SqlCondition)` or `Task<int> DeleteAsync(TKey)` on a repository for generated conditional/primary-key deletes. The repository must have a `Query<TEntity>` entry point so the generator knows the target table; `TKey` must match the entity's `[DbKey]` property type. Generated CRUD also exposes `DeleteAsync(DbConnection, SqlCondition, DbDialectKind, ...)` for conditional deletes. Both return the affected row count and use the renderer's dialect-specific DELETE SQL.
 
 ## Design Boundaries
 
@@ -248,3 +253,4 @@ Unsupported projection DTOs should fail with a clear diagnostic, not fall back t
 - `DORM011`: repository methods must declare a SQL attribute or be a supported Query DSL entry point
 - `DORM012`: repository methods must not declare more than one SQL attribute
 - `DORM013`: repository SQL methods must return a supported `Task<T>` shape
+- `DORM014`: repository `DeleteAsync` signature must match `Task<int>` with one `SqlCondition` or primary-key value, and the repository needs a Query DSL entry point to identify the entity

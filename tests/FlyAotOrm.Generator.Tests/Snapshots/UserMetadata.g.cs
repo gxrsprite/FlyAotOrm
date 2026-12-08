@@ -180,6 +180,17 @@ public static class UserCrud
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public static async global::System.Threading.Tasks.Task<int> DeleteAsync(global::System.Data.Common.DbConnection connection, global::FlyAotOrm.SqlCondition condition, global::System.Data.Common.DbTransaction? transaction = null, global::System.Threading.CancellationToken cancellationToken = default)
+    {
+        return await DeleteAsync(connection, condition, global::FlyAotOrm.DbDialectKind.Sqlite, transaction, cancellationToken).ConfigureAwait(false);
+    }
+
+    public static async global::System.Threading.Tasks.Task<int> DeleteAsync(global::System.Data.Common.DbConnection connection, global::FlyAotOrm.SqlCondition condition, global::FlyAotOrm.DbDialectKind dialect, global::System.Data.Common.DbTransaction? transaction = null, global::System.Threading.CancellationToken cancellationToken = default)
+    {
+        var db = new global::FlyAotOrm.FlyDb(connection, dialect, transaction);
+        return await db.DeleteAsync(new UserTable(), condition, cancellationToken).ConfigureAwait(false);
+    }
+
     public static async global::System.Threading.Tasks.Task<int> InsertAsync(global::System.Data.Common.DbConnection connection, global::Demo.User entity, global::System.Data.Common.DbTransaction? transaction = null, global::System.Threading.CancellationToken cancellationToken = default)
     {
         return await InsertAsync(connection, entity, global::FlyAotOrm.DbDialectKind.Sqlite, transaction, cancellationToken).ConfigureAwait(false);
