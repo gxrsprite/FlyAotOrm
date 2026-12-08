@@ -1101,9 +1101,15 @@ insert into payments(id, order_id, provider) values
     [ExternalDatabaseFact("FLYAOTORM_TEST_POSTGRES")]
     public async Task ExecutesPostgreSqlQueryDslWhenLocalServerIsAvailable()
     {
-        var connectionString = Environment.GetEnvironmentVariable("FLYAOTORM_TEST_POSTGRES")!;
-
-        await using var connection = new NpgsqlConnection(connectionString);
+        var builder = new Npgsql.NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("FLYAOTORM_TEST_POSTGRES")!);
+#if NET11_0
+        builder.Database = "flyaotorm_test_net11";
+#elif NET10_0
+        builder.Database = "flyaotorm_test_net10";
+#else
+        builder.Database = "flyaotorm_test_net8";
+#endif
+        await using var connection = new NpgsqlConnection(builder.ConnectionString);
         await connection.OpenAsync();
 
         await ExecuteAsync(connection, """
