@@ -85,33 +85,41 @@ public static class UserCrud
     private const string SqlServerSelectByIdSql = "select [id] as [Id], [name] as [Name], [email] as [Email] from [users] where [id] = @Id";
     private const string MySqlSelectByIdSql = "select `id` as `Id`, `name` as `Name`, `email` as `Email` from `users` where `id` = @Id";
     private const string NovaDbSelectByIdSql = "select `id` as `Id`, `name` as `Name`, `email` as `Email` from `users` where `id` = @Id";
+    private const string PureDbSelectByIdSql = "select \"id\" as \"Id\", \"name\" as \"Name\", \"email\" as \"Email\" from \"users\" where \"id\" = @Id";
     private const string SqliteListAllSql = "select \"id\" as \"Id\", \"name\" as \"Name\", \"email\" as \"Email\" from \"users\"";
     private const string SqlServerListAllSql = "select [id] as [Id], [name] as [Name], [email] as [Email] from [users]";
     private const string MySqlListAllSql = "select `id` as `Id`, `name` as `Name`, `email` as `Email` from `users`";
     private const string NovaDbListAllSql = "select `id` as `Id`, `name` as `Name`, `email` as `Email` from `users`";
+    private const string PureDbListAllSql = "select \"id\" as \"Id\", \"name\" as \"Name\", \"email\" as \"Email\" from \"users\"";
     private const string SqliteExistsSql = "select case when exists (select 1 from \"users\" where \"id\" = @Id) then 1 else 0 end";
     private const string SqlServerExistsSql = "select case when exists (select 1 from [users] where [id] = @Id) then 1 else 0 end";
     private const string MySqlExistsSql = "select case when exists (select 1 from `users` where `id` = @Id) then 1 else 0 end";
     private const string NovaDbExistsSql = "select case when 1 in (select 1 from `users` where `id` = @Id) then 1 else 0 end";
+    private const string PureDbExistsSql = "select case when exists (select 1 from \"users\" where \"id\" = @Id) then 1 else 0 end";
     private const string SqliteCountSql = "select count(1) from \"users\"";
     private const string SqlServerCountSql = "select count(1) from [users]";
     private const string MySqlCountSql = "select count(1) from `users`";
     private const string NovaDbCountSql = "select count(1) from `users`";
+    private const string PureDbCountSql = "select count(1) from \"users\"";
     private const string SqliteDeleteByIdSql = "delete from \"users\" where \"id\" = @Id";
     private const string SqlServerDeleteByIdSql = "delete from [users] where [id] = @Id";
     private const string MySqlDeleteByIdSql = "delete from `users` where `id` = @Id";
     private const string NovaDbDeleteByIdSql = "delete from `users` where `id` = @Id";
+    private const string PureDbDeleteByIdSql = "delete from \"users\" where \"id\" = @Id";
     private const string SqliteInsertSql = "insert into \"users\" (\"name\", \"email\") values (@Name, @Email)";
     private const string SqlServerInsertSql = "insert into [users] ([name], [email]) values (@Name, @Email)";
     private const string MySqlInsertSql = "insert into `users` (`name`, `email`) values (@Name, @Email)";
     private const string NovaDbInsertSql = "insert into `users` (`name`, `email`) values (@Name, @Email)";
+    private const string PureDbInsertSql = "insert into \"users\" (\"name\", \"email\") values (@Name, @Email)";
     private const string SqliteInsertReturningSql = "insert into \"users\" (\"name\", \"email\") values (@Name, @Email) returning \"id\" as \"Id\", \"name\" as \"Name\", \"email\" as \"Email\"";
+    private const string PureDbInsertReturningSql = "insert into \"users\" (\"name\", \"email\") values (@Name, @Email) returning \"id\" as \"Id\", \"name\" as \"Name\", \"email\" as \"Email\"";
     private const string SqlServerInsertReturningSql = "insert into [users] ([name], [email]) output inserted.[id] as [Id], inserted.[name] as [Name], inserted.[email] as [Email] values (@Name, @Email)";
     private const string MySqlInsertReturningSql = "insert into `users` (`name`, `email`) values (@Name, @Email); select `id` as `Id`, `name` as `Name`, `email` as `Email` from `users` where `id` = last_insert_id()";
     private const string SqliteUpdateSql = "update \"users\" set \"name\" = @Name, \"email\" = @Email where \"id\" = @Id";
     private const string SqlServerUpdateSql = "update [users] set [name] = @Name, [email] = @Email where [id] = @Id";
     private const string MySqlUpdateSql = "update `users` set `name` = @Name, `email` = @Email where `id` = @Id";
     private const string NovaDbUpdateSql = "update `users` set `name` = @Name, `email` = @Email where `id` = @Id";
+    private const string PureDbUpdateSql = "update \"users\" set \"name\" = @Name, \"email\" = @Email where \"id\" = @Id";
 
     public static async global::System.Threading.Tasks.Task<global::Demo.User?> GetByIdAsync(global::System.Data.Common.DbConnection connection, long id, global::System.Data.Common.DbTransaction? transaction = null, global::System.Threading.CancellationToken cancellationToken = default)
     {
@@ -242,6 +250,7 @@ public static class UserCrud
         global::FlyAotOrm.DbDialectKind.SqlServer => SqlServerSelectByIdSql,
         global::FlyAotOrm.DbDialectKind.MySql => MySqlSelectByIdSql,
         global::FlyAotOrm.DbDialectKind.NovaDb => NovaDbSelectByIdSql,
+        global::FlyAotOrm.DbDialectKind.PureDb => PureDbSelectByIdSql,
         _ => SqliteSelectByIdSql,
     };
 
@@ -250,6 +259,7 @@ public static class UserCrud
         global::FlyAotOrm.DbDialectKind.SqlServer => SqlServerListAllSql,
         global::FlyAotOrm.DbDialectKind.MySql => MySqlListAllSql,
         global::FlyAotOrm.DbDialectKind.NovaDb => NovaDbListAllSql,
+        global::FlyAotOrm.DbDialectKind.PureDb => PureDbListAllSql,
         _ => SqliteListAllSql,
     };
 
@@ -258,6 +268,7 @@ public static class UserCrud
         global::FlyAotOrm.DbDialectKind.SqlServer => SqlServerExistsSql,
         global::FlyAotOrm.DbDialectKind.MySql => MySqlExistsSql,
         global::FlyAotOrm.DbDialectKind.NovaDb => NovaDbExistsSql,
+        global::FlyAotOrm.DbDialectKind.PureDb => PureDbExistsSql,
         _ => SqliteExistsSql,
     };
 
@@ -266,6 +277,7 @@ public static class UserCrud
         global::FlyAotOrm.DbDialectKind.SqlServer => SqlServerCountSql,
         global::FlyAotOrm.DbDialectKind.MySql => MySqlCountSql,
         global::FlyAotOrm.DbDialectKind.NovaDb => NovaDbCountSql,
+        global::FlyAotOrm.DbDialectKind.PureDb => PureDbCountSql,
         _ => SqliteCountSql,
     };
 
@@ -274,6 +286,7 @@ public static class UserCrud
         global::FlyAotOrm.DbDialectKind.SqlServer => SqlServerDeleteByIdSql,
         global::FlyAotOrm.DbDialectKind.MySql => MySqlDeleteByIdSql,
         global::FlyAotOrm.DbDialectKind.NovaDb => NovaDbDeleteByIdSql,
+        global::FlyAotOrm.DbDialectKind.PureDb => PureDbDeleteByIdSql,
         _ => SqliteDeleteByIdSql,
     };
 
@@ -282,6 +295,7 @@ public static class UserCrud
         global::FlyAotOrm.DbDialectKind.SqlServer => SqlServerInsertSql,
         global::FlyAotOrm.DbDialectKind.MySql => MySqlInsertSql,
         global::FlyAotOrm.DbDialectKind.NovaDb => NovaDbInsertSql,
+        global::FlyAotOrm.DbDialectKind.PureDb => PureDbInsertSql,
         _ => SqliteInsertSql,
     };
 
@@ -291,7 +305,8 @@ public static class UserCrud
         global::FlyAotOrm.DbDialectKind.PostgreSql => SqliteInsertReturningSql,
         global::FlyAotOrm.DbDialectKind.SqlServer => SqlServerInsertReturningSql,
         global::FlyAotOrm.DbDialectKind.MySql => MySqlInsertReturningSql,
-        _ => throw new global::System.NotSupportedException("InsertReturningAsync is currently generated only for SQLite, PostgreSQL, SQL Server and MySQL."),
+        global::FlyAotOrm.DbDialectKind.PureDb => PureDbInsertReturningSql,
+        _ => throw new global::System.NotSupportedException("InsertReturningAsync is currently generated only for SQLite, PostgreSQL, SQL Server, MySQL and PureDb."),
     };
 
     private static string GetUpdateSql(global::FlyAotOrm.DbDialectKind dialect) => dialect switch
@@ -299,6 +314,7 @@ public static class UserCrud
         global::FlyAotOrm.DbDialectKind.SqlServer => SqlServerUpdateSql,
         global::FlyAotOrm.DbDialectKind.MySql => MySqlUpdateSql,
         global::FlyAotOrm.DbDialectKind.NovaDb => NovaDbUpdateSql,
+        global::FlyAotOrm.DbDialectKind.PureDb => PureDbUpdateSql,
         _ => SqliteUpdateSql,
     };
 

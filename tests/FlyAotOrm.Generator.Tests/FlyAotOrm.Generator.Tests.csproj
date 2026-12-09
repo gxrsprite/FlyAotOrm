@@ -17,6 +17,8 @@
     <PackageReference Include="MySqlConnector" Version="2.6.2" />
     <PackageReference Include="NewLife.NovaDb" Version="1.0.2026.1121-beta0244" />
     <PackageReference Include="Npgsql" Version="10.0.3" />
+    <!-- PureDb 1.1.0 ships a net10.0 asset only; live tests compile/run on net10.0. -->
+    <PackageReference Include="PureDb" Version="1.1.0" Condition="'$(TargetFramework)' == 'net10.0'" />
     <PackageReference Include="xunit" Version="2.5.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
   </ItemGroup>

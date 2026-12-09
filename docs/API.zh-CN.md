@@ -79,6 +79,7 @@ var db = new FlyDb(connection, DbDialectKind.Sqlite);
 - `DbDialectKind.MySql`
 - `DbDialectKind.SqlServer`
 - `DbDialectKind.NovaDb`（`NewLife.NovaDb.Client.NovaConnection`，详见 [NovaDb 适配说明](NovaDb.zh-CN.md))
+- `DbDialectKind.PureDb`（`PureDb.AdoNet.PureDbConnection`，纯 .NET 10 嵌入式引擎，驱动仅 net10.0，详见 [PureDb 适配说明](PureDb.zh-CN.md))
 
 只有需要自定义渲染器时才直接传 `ISqlRenderer`。如果只是想改 Query DSL 渲染参数名，用 `SqlRendererOptions`。
 
@@ -240,7 +241,7 @@ var rows = await UserCrud.ListAllAsync(connection);
 await UserCrud.InsertAsync(connection, user, DbDialectKind.SqlServer);
 ```
 
-`InsertReturningAsync` 支持 SQLite、PostgreSQL、SQL Server（`OUTPUT INSERTED`）和 MySQL（INSERT + LAST_INSERT_ID() 多语句，需 MySqlConnector 允许多语句）。NovaDb 请用 `InsertAsync` + `GetByIdAsync`（详见 [NovaDb 适配说明](NovaDb.zh-CN.md)、[SQL Server 适配说明](SqlServer.zh-CN.md)、[MySQL 适配说明](MySql.zh-CN.md))。
+`InsertReturningAsync` 支持 SQLite、PostgreSQL、SQL Server（`OUTPUT INSERTED`）、MySQL（INSERT + LAST_INSERT_ID() 多语句，需 MySqlConnector 允许多语句）和 PureDb（原生 `RETURNING`）。NovaDb 请用 `InsertAsync` + `GetByIdAsync`（详见 [NovaDb 适配说明](NovaDb.zh-CN.md)、[SQL Server 适配说明](SqlServer.zh-CN.md)、[MySQL 适配说明](MySql.zh-CN.md)、[PureDb 适配说明](PureDb.zh-CN.md))。
 
 ## FlyDbContext
 

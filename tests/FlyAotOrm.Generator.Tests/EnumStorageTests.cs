@@ -37,6 +37,7 @@ public sealed class EnumStorageTests
     [InlineData(DbDialectKind.MySql)]
     [InlineData(DbDialectKind.SqlServer)]
     [InlineData(DbDialectKind.NovaDb)]
+    [InlineData(DbDialectKind.PureDb)]
     public void RendersStringParametersAndInlineNames(DbDialectKind dialect)
     {
         using var connection = new SqliteConnection();

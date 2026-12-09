@@ -54,6 +54,10 @@ public partial class User
         Assert.Contains("private const string NovaDbInsertSql", text);
         Assert.Contains("private const string NovaDbUpdateSql", text);
         Assert.Contains("global::FlyAotOrm.DbDialectKind.NovaDb => NovaDbSelectByIdSql", text);
+        Assert.Contains("private const string PureDbSelectByIdSql", text);
+        Assert.Contains("private const string PureDbInsertSql", text);
+        Assert.Contains("private const string PureDbUpdateSql", text);
+        Assert.Contains("global::FlyAotOrm.DbDialectKind.PureDb => PureDbSelectByIdSql", text);
         Assert.Contains("select \\\"id\\\" as \\\"Id\\\", \\\"name\\\" as \\\"Name\\\", \\\"email\\\" as \\\"Email\\\" from \\\"users\\\" where \\\"id\\\" = @Id", text);
         Assert.Contains("update [users] set [name] = @Name, [email] = @Email where [id] = @Id", text);
         Assert.Contains("update `users` set `name` = @Name, `email` = @Email where `id` = @Id", text);
@@ -67,7 +71,9 @@ public partial class User
         Assert.Contains("private const string MySqlInsertReturningSql", text);
         Assert.Contains("where `id` = last_insert_id()", text);
         Assert.Contains("global::FlyAotOrm.DbDialectKind.MySql => MySqlInsertReturningSql", text);
-        Assert.Contains("InsertReturningAsync is currently generated only for SQLite, PostgreSQL, SQL Server and MySQL.", text);
+        Assert.Contains("private const string PureDbInsertReturningSql", text);
+        Assert.Contains("global::FlyAotOrm.DbDialectKind.PureDb => PureDbInsertReturningSql", text);
+        Assert.Contains("InsertReturningAsync is currently generated only for SQLite, PostgreSQL, SQL Server, MySQL and PureDb.", text);
         Assert.Contains("DbConnection connection", text);
         Assert.Contains("ExecuteNonQueryAsync", text);
         Assert.Contains("UserTable.Materialize(reader)", text);

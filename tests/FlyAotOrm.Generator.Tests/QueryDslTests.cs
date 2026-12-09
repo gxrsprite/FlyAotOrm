@@ -435,6 +435,31 @@ public sealed class QueryDslTests
     }
 
     [Fact]
+    public void PureDbRendererUsesDoubleQuotesAndParameterizedPaging()
+    {
+        var users = new TestUserTable();
+        var db = new FlyDb(new SqliteConnection("Data Source=:memory:"), DbDialectKind.PureDb);
+
+        Assert.IsType<PureDbRenderer>(db.Renderer);
+
+        var rendered = db
+            .Select(users)
+            .Where(users.Id.Eq(7))
+            .OrderBy(users.Id.Asc())
+            .Page(2, 10)
+            .ToSql();
+
+        // PureDb accepts qualified stars and parameterized LIMIT/OFFSET (verified live, 1.1.0).
+        Assert.Equal(
+            "select \"User\".* from \"users\" as \"User\" where \"User\".\"id\" = @p0 order by \"User\".\"id\" asc limit @limit1 offset @offset2",
+            rendered.Sql);
+        Assert.Equal(3, rendered.Parameters.Count);
+        Assert.Equal(7L, rendered.Parameters[0].Value);
+        Assert.Equal(10, rendered.Parameters[1].Value);
+        Assert.Equal(10, rendered.Parameters[2].Value);
+    }
+
+    [Fact]
     public void RendersColumnToColumnComparisonOperators()
     {
         var orders = new TestOrderTable();
@@ -496,6 +521,10 @@ public sealed class QueryDslTests
         {
             DbDialectKind.NovaDb,
             "select * from `users` as `User` join `orders` as `Order` on `User`.`id` = `Order`.`user_id` where (`User`.`name` like @p0 and (`Order`.`amount` >= @p1 and `Order`.`amount` <= @p2)) order by `Order`.`id` desc limit 25 offset 25"
+        },
+        {
+            DbDialectKind.PureDb,
+            "select \"User\".* from \"users\" as \"User\" join \"orders\" as \"Order\" on \"User\".\"id\" = \"Order\".\"user_id\" where (\"User\".\"name\" like @p0 and \"Order\".\"amount\" between @p1 and @p2) order by \"Order\".\"id\" desc limit @limit3 offset @offset4"
         },
         {
             DbDialectKind.SqlServer,
@@ -561,6 +590,10 @@ public sealed class QueryDslTests
             "select * from `users` as `User` where `User`.`name` like @p0 order by `User`.`id` desc limit 1"
         },
         {
+            DbDialectKind.PureDb,
+            "select \"User\".* from \"users\" as \"User\" where \"User\".\"name\" like @p0 order by \"User\".\"id\" desc limit @limit1"
+        },
+        {
             DbDialectKind.SqlServer,
             "select [User].* from [users] as [User] where [User].[name] like @p0 order by [User].[id] desc offset 0 rows fetch next @limit1 rows only"
         }
@@ -609,6 +642,10 @@ public sealed class QueryDslTests
         {
             DbDialectKind.NovaDb,
             "select count(1) from `users` as `User` left join `orders` as `Order` on `User`.`id` = `Order`.`user_id` where `Order`.`status` = @p0"
+        },
+        {
+            DbDialectKind.PureDb,
+            "select count(1) from \"users\" as \"User\" left join \"orders\" as \"Order\" on \"User\".\"id\" = \"Order\".\"user_id\" where \"Order\".\"status\" = @p0"
         },
         {
             DbDialectKind.SqlServer,
@@ -675,6 +712,10 @@ public sealed class QueryDslTests
         {
             DbDialectKind.NovaDb,
             "select case when 1 in (select 1 from `users` as `User` left join `orders` as `Order` on `User`.`id` = `Order`.`user_id` where `Order`.`status` = @p0) then 1 else 0 end"
+        },
+        {
+            DbDialectKind.PureDb,
+            "select case when exists (select 1 from \"users\" as \"User\" left join \"orders\" as \"Order\" on \"User\".\"id\" = \"Order\".\"user_id\" where \"Order\".\"status\" = @p0) then 1 else 0 end"
         },
         {
             DbDialectKind.SqlServer,
@@ -1144,6 +1185,7 @@ insert into users(id, name, created_at) values
     [InlineData(DbDialectKind.MySql)]
     [InlineData(DbDialectKind.SqlServer)]
     [InlineData(DbDialectKind.NovaDb)]
+    [InlineData(DbDialectKind.PureDb)]
     public void RendersConditionalDeleteAcrossDialects(DbDialectKind dialect)
     {
         var users = new TestUserTable();
@@ -1153,7 +1195,7 @@ insert into users(id, name, created_at) values
 
         var expected = dialect is DbDialectKind.SqlServer
             ? "delete from [users] where [users].[name] = @p0"
-            : dialect is DbDialectKind.Sqlite or DbDialectKind.PostgreSql
+            : dialect is DbDialectKind.Sqlite or DbDialectKind.PostgreSql or DbDialectKind.PureDb
                 ? "delete from \"users\" where \"users\".\"name\" = @p0"
                 : "delete from `users` where `users`.`name` = @p0";
         Assert.Equal(expected, rendered.Sql);
