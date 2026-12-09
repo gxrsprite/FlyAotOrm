@@ -7,5 +7,6 @@ public enum DbDialectKind
     MySql,
     Sqlite,
     NovaDb,
-    PureDb
+    PureDb,
+    SonnetDb
 }

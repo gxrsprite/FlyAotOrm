@@ -460,6 +460,38 @@ public sealed class QueryDslTests
     }
 
     [Fact]
+    public void SonnetDbRendererUsesBareStarAndInlineBooleanKeywords()
+    {
+        var users = new TestUserTable();
+        var db = new FlyDb(new SqliteConnection("Data Source=:memory:"), DbDialectKind.SonnetDb);
+
+        Assert.IsType<SonnetDbRenderer>(db.Renderer);
+
+        var rendered = db
+            .Select(users)
+            .Where(users.Id.Eq(7))
+            .OrderBy(users.Id.Asc())
+            .Page(2, 10)
+            .ToSql();
+
+        // SonnetDB rejects qualified stars ("User".*) but accepts parameterized LIMIT/OFFSET.
+        Assert.Equal(
+            "select * from \"users\" as \"User\" where \"User\".\"id\" = @p0 order by \"User\".\"id\" asc limit @limit1 offset @offset2",
+            rendered.Sql);
+        Assert.Equal(3, rendered.Parameters.Count);
+
+        var flags = new TestFlagTable();
+        var flagRendered = new FlyDb(new SqliteConnection("Data Source=:memory:"), DbDialectKind.SonnetDb)
+            .Select(flags)
+            .Where(flags.Flag.Eq(true))
+            .InlineParameters()
+            .ToSql();
+        // BOOL cannot be compared with integers: inline booleans must be TRUE/FALSE keywords.
+        Assert.Equal("select * from \"users\" as \"User\" where \"User\".\"flag\" = TRUE", flagRendered.Sql);
+        Assert.Empty(flagRendered.Parameters);
+    }
+
+    [Fact]
     public void RendersColumnToColumnComparisonOperators()
     {
         var orders = new TestOrderTable();
@@ -525,6 +557,10 @@ public sealed class QueryDslTests
         {
             DbDialectKind.PureDb,
             "select \"User\".* from \"users\" as \"User\" join \"orders\" as \"Order\" on \"User\".\"id\" = \"Order\".\"user_id\" where (\"User\".\"name\" like @p0 and \"Order\".\"amount\" between @p1 and @p2) order by \"Order\".\"id\" desc limit @limit3 offset @offset4"
+        },
+        {
+            DbDialectKind.SonnetDb,
+            "select * from \"users\" as \"User\" join \"orders\" as \"Order\" on \"User\".\"id\" = \"Order\".\"user_id\" where (\"User\".\"name\" like @p0 and \"Order\".\"amount\" between @p1 and @p2) order by \"Order\".\"id\" desc limit @limit3 offset @offset4"
         },
         {
             DbDialectKind.SqlServer,
@@ -594,6 +630,10 @@ public sealed class QueryDslTests
             "select \"User\".* from \"users\" as \"User\" where \"User\".\"name\" like @p0 order by \"User\".\"id\" desc limit @limit1"
         },
         {
+            DbDialectKind.SonnetDb,
+            "select * from \"users\" as \"User\" where \"User\".\"name\" like @p0 order by \"User\".\"id\" desc limit @limit1"
+        },
+        {
             DbDialectKind.SqlServer,
             "select [User].* from [users] as [User] where [User].[name] like @p0 order by [User].[id] desc offset 0 rows fetch next @limit1 rows only"
         }
@@ -645,6 +685,10 @@ public sealed class QueryDslTests
         },
         {
             DbDialectKind.PureDb,
+            "select count(1) from \"users\" as \"User\" left join \"orders\" as \"Order\" on \"User\".\"id\" = \"Order\".\"user_id\" where \"Order\".\"status\" = @p0"
+        },
+        {
+            DbDialectKind.SonnetDb,
             "select count(1) from \"users\" as \"User\" left join \"orders\" as \"Order\" on \"User\".\"id\" = \"Order\".\"user_id\" where \"Order\".\"status\" = @p0"
         },
         {
@@ -715,6 +759,10 @@ public sealed class QueryDslTests
         },
         {
             DbDialectKind.PureDb,
+            "select case when exists (select 1 from \"users\" as \"User\" left join \"orders\" as \"Order\" on \"User\".\"id\" = \"Order\".\"user_id\" where \"Order\".\"status\" = @p0) then 1 else 0 end"
+        },
+        {
+            DbDialectKind.SonnetDb,
             "select case when exists (select 1 from \"users\" as \"User\" left join \"orders\" as \"Order\" on \"User\".\"id\" = \"Order\".\"user_id\" where \"Order\".\"status\" = @p0) then 1 else 0 end"
         },
         {
@@ -1186,6 +1234,7 @@ insert into users(id, name, created_at) values
     [InlineData(DbDialectKind.SqlServer)]
     [InlineData(DbDialectKind.NovaDb)]
     [InlineData(DbDialectKind.PureDb)]
+    [InlineData(DbDialectKind.SonnetDb)]
     public void RendersConditionalDeleteAcrossDialects(DbDialectKind dialect)
     {
         var users = new TestUserTable();
@@ -1195,7 +1244,7 @@ insert into users(id, name, created_at) values
 
         var expected = dialect is DbDialectKind.SqlServer
             ? "delete from [users] where [users].[name] = @p0"
-            : dialect is DbDialectKind.Sqlite or DbDialectKind.PostgreSql or DbDialectKind.PureDb
+            : dialect is DbDialectKind.Sqlite or DbDialectKind.PostgreSql or DbDialectKind.PureDb or DbDialectKind.SonnetDb
                 ? "delete from \"users\" where \"users\".\"name\" = @p0"
                 : "delete from `users` where `users`.`name` = @p0";
         Assert.Equal(expected, rendered.Sql);

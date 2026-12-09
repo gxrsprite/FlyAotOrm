@@ -19,6 +19,8 @@
     <PackageReference Include="Npgsql" Version="10.0.3" />
     <!-- PureDb 1.1.0 ships a net10.0 asset only; live tests compile/run on net10.0. -->
     <PackageReference Include="PureDb" Version="1.1.0" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <!-- SonnetDB ADO.NET ships net10.0/net11.0 assets only (no net8.0). -->
+    <PackageReference Include="SonnetDB" Version="5.2.0" Condition="'$(TargetFramework)' == 'net10.0' Or '$(TargetFramework)' == 'net11.0'" />
     <PackageReference Include="xunit" Version="2.5.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
   </ItemGroup>

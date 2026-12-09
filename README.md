@@ -31,7 +31,7 @@ It is not intended for large database-centric business systems and does not prov
 - 生成 `FlyDbContext` 和 Repository，支持软删除、租户及自定义默认查询过滤器。
 - 枚举列默认按底层数字存储；`[DbColumn("col", EnumStorage = DbEnumStorage.String)]` 改为名称存储，生成 CRUD 与查询条件按列配置执行，读取兼容数字与名称。
 - SQL 与参数可检查；默认参数化，可用 `InlineParameters()` 按支持的类型内联值。
-- 提供 SQLite、PostgreSQL、MySQL、SQL Server、NovaDb 和 PureDb 方言；具体用法及限制见 API 文档。
+- 提供 SQLite、PostgreSQL、MySQL、SQL Server、NovaDb、PureDb 和 SonnetDb 方言；具体用法及限制见 API 文档。
 - 无 Dapper / DapperAOT 依赖；无法生成映射时提供编译诊断，不回退到运行时反射映射。
 
 执行链路：
@@ -93,6 +93,7 @@ var rows = await db
 - [控制台示例](samples/Console/Program.cs)
 - [NovaDb 适配说明](docs/NovaDb.zh-CN.md)
 - [PureDb 适配说明](docs/PureDb.zh-CN.md)
+- [SonnetDb 适配说明](docs/SonnetDb.zh-CN.md)
 - [SQL Server 适配说明](docs/SqlServer.zh-CN.md)
 - [MySQL 适配说明](docs/MySql.zh-CN.md)
 - [打包说明](docs/PACKAGING.zh-CN.md)

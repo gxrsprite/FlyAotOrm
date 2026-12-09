@@ -1293,17 +1293,22 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
             var mySqlSelectableColumns = string.Join(", ", entity.Columns.Select(static column => $"{QuoteMySql(column.ColumnName)} as {QuoteMySql(column.PropertyName)}"));
             var novaDbSelectableColumns = string.Join(", ", entity.Columns.Select(static column => $"{QuoteNovaDb(column.ColumnName)} as {QuoteNovaDb(column.PropertyName)}"));
             var pureDbSelectableColumns = string.Join(", ", entity.Columns.Select(static column => $"{QuotePureDb(column.ColumnName)} as {QuotePureDb(column.PropertyName)}"));
+            var sonnetDbSelectableColumns = string.Join(", ", entity.Columns.Select(static column => $"{QuoteSonnetDb(column.ColumnName)} as {QuoteSonnetDb(column.PropertyName)}"));
+            // SonnetDB RETURNING accepts column names only, no AS aliases (materializers read by ordinal).
+            var sonnetDbReturningColumns = string.Join(", ", entity.Columns.Select(static column => QuoteSonnetDb(column.ColumnName)));
             var sqliteInsertColumnNames = string.Join(", ", insertColumns.Select(static column => QuoteSqlite(column.ColumnName)));
             var sqlServerInsertColumnNames = string.Join(", ", insertColumns.Select(static column => QuoteSqlServer(column.ColumnName)));
             var mySqlInsertColumnNames = string.Join(", ", insertColumns.Select(static column => QuoteMySql(column.ColumnName)));
             var novaDbInsertColumnNames = string.Join(", ", insertColumns.Select(static column => QuoteNovaDb(column.ColumnName)));
             var pureDbInsertColumnNames = string.Join(", ", insertColumns.Select(static column => QuotePureDb(column.ColumnName)));
+            var sonnetDbInsertColumnNames = string.Join(", ", insertColumns.Select(static column => QuoteSonnetDb(column.ColumnName)));
             var insertParameterNames = string.Join(", ", insertColumns.Select(static column => "@" + column.PropertyName));
             var sqliteUpdateAssignments = string.Join(", ", updateColumns.Select(static column => $"{QuoteSqlite(column.ColumnName)} = @{column.PropertyName}"));
             var sqlServerUpdateAssignments = string.Join(", ", updateColumns.Select(static column => $"{QuoteSqlServer(column.ColumnName)} = @{column.PropertyName}"));
             var mySqlUpdateAssignments = string.Join(", ", updateColumns.Select(static column => $"{QuoteMySql(column.ColumnName)} = @{column.PropertyName}"));
             var novaDbUpdateAssignments = string.Join(", ", updateColumns.Select(static column => $"{QuoteNovaDb(column.ColumnName)} = @{column.PropertyName}"));
             var pureDbUpdateAssignments = string.Join(", ", updateColumns.Select(static column => $"{QuotePureDb(column.ColumnName)} = @{column.PropertyName}"));
+            var sonnetDbUpdateAssignments = string.Join(", ", updateColumns.Select(static column => $"{QuoteSonnetDb(column.ColumnName)} = @{column.PropertyName}"));
 
             builder.AppendLine();
             builder.AppendLine($"{entity.Accessibility} static class {entity.TypeName}Crud");
@@ -1313,27 +1318,32 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
             builder.AppendLine($"    private const string MySqlSelectByIdSql = {Literal($"select {mySqlSelectableColumns} from {QuoteMySql(entity.TableName)} where {QuoteMySql(key.ColumnName)} = @{key.PropertyName}")};");
             builder.AppendLine($"    private const string NovaDbSelectByIdSql = {Literal($"select {novaDbSelectableColumns} from {QuoteNovaDb(entity.TableName)} where {QuoteNovaDb(key.ColumnName)} = @{key.PropertyName}")};");
             builder.AppendLine($"    private const string PureDbSelectByIdSql = {Literal($"select {pureDbSelectableColumns} from {QuotePureDb(entity.TableName)} where {QuotePureDb(key.ColumnName)} = @{key.PropertyName}")};");
+            builder.AppendLine($"    private const string SonnetDbSelectByIdSql = {Literal($"select {sonnetDbSelectableColumns} from {QuoteSonnetDb(entity.TableName)} where {QuoteSonnetDb(key.ColumnName)} = @{key.PropertyName}")};");
             builder.AppendLine($"    private const string SqliteListAllSql = {Literal($"select {sqliteSelectableColumns} from {QuoteSqlite(entity.TableName)}")};");
             builder.AppendLine($"    private const string SqlServerListAllSql = {Literal($"select {sqlServerSelectableColumns} from {QuoteSqlServer(entity.TableName)}")};");
             builder.AppendLine($"    private const string MySqlListAllSql = {Literal($"select {mySqlSelectableColumns} from {QuoteMySql(entity.TableName)}")};");
             builder.AppendLine($"    private const string NovaDbListAllSql = {Literal($"select {novaDbSelectableColumns} from {QuoteNovaDb(entity.TableName)}")};");
             builder.AppendLine($"    private const string PureDbListAllSql = {Literal($"select {pureDbSelectableColumns} from {QuotePureDb(entity.TableName)}")};");
+            builder.AppendLine($"    private const string SonnetDbListAllSql = {Literal($"select {sonnetDbSelectableColumns} from {QuoteSonnetDb(entity.TableName)}")};");
             builder.AppendLine($"    private const string SqliteExistsSql = {Literal($"select case when exists (select 1 from {QuoteSqlite(entity.TableName)} where {QuoteSqlite(key.ColumnName)} = @{key.PropertyName}) then 1 else 0 end")};");
             builder.AppendLine($"    private const string SqlServerExistsSql = {Literal($"select case when exists (select 1 from {QuoteSqlServer(entity.TableName)} where {QuoteSqlServer(key.ColumnName)} = @{key.PropertyName}) then 1 else 0 end")};");
             builder.AppendLine($"    private const string MySqlExistsSql = {Literal($"select case when exists (select 1 from {QuoteMySql(entity.TableName)} where {QuoteMySql(key.ColumnName)} = @{key.PropertyName}) then 1 else 0 end")};");
             // NovaDb has no EXISTS (subquery): 1 IN (SELECT 1 …) evaluates identically.
             builder.AppendLine($"    private const string NovaDbExistsSql = {Literal($"select case when 1 in (select 1 from {QuoteNovaDb(entity.TableName)} where {QuoteNovaDb(key.ColumnName)} = @{key.PropertyName}) then 1 else 0 end")};");
             builder.AppendLine($"    private const string PureDbExistsSql = {Literal($"select case when exists (select 1 from {QuotePureDb(entity.TableName)} where {QuotePureDb(key.ColumnName)} = @{key.PropertyName}) then 1 else 0 end")};");
+            builder.AppendLine($"    private const string SonnetDbExistsSql = {Literal($"select case when exists (select 1 from {QuoteSonnetDb(entity.TableName)} where {QuoteSonnetDb(key.ColumnName)} = @{key.PropertyName}) then 1 else 0 end")};");
             builder.AppendLine($"    private const string SqliteCountSql = {Literal($"select count(1) from {QuoteSqlite(entity.TableName)}")};");
             builder.AppendLine($"    private const string SqlServerCountSql = {Literal($"select count(1) from {QuoteSqlServer(entity.TableName)}")};");
             builder.AppendLine($"    private const string MySqlCountSql = {Literal($"select count(1) from {QuoteMySql(entity.TableName)}")};");
             builder.AppendLine($"    private const string NovaDbCountSql = {Literal($"select count(1) from {QuoteNovaDb(entity.TableName)}")};");
             builder.AppendLine($"    private const string PureDbCountSql = {Literal($"select count(1) from {QuotePureDb(entity.TableName)}")};");
+            builder.AppendLine($"    private const string SonnetDbCountSql = {Literal($"select count(1) from {QuoteSonnetDb(entity.TableName)}")};");
             builder.AppendLine($"    private const string SqliteDeleteByIdSql = {Literal($"delete from {QuoteSqlite(entity.TableName)} where {QuoteSqlite(key.ColumnName)} = @{key.PropertyName}")};");
             builder.AppendLine($"    private const string SqlServerDeleteByIdSql = {Literal($"delete from {QuoteSqlServer(entity.TableName)} where {QuoteSqlServer(key.ColumnName)} = @{key.PropertyName}")};");
             builder.AppendLine($"    private const string MySqlDeleteByIdSql = {Literal($"delete from {QuoteMySql(entity.TableName)} where {QuoteMySql(key.ColumnName)} = @{key.PropertyName}")};");
             builder.AppendLine($"    private const string NovaDbDeleteByIdSql = {Literal($"delete from {QuoteNovaDb(entity.TableName)} where {QuoteNovaDb(key.ColumnName)} = @{key.PropertyName}")};");
             builder.AppendLine($"    private const string PureDbDeleteByIdSql = {Literal($"delete from {QuotePureDb(entity.TableName)} where {QuotePureDb(key.ColumnName)} = @{key.PropertyName}")};");
+            builder.AppendLine($"    private const string SonnetDbDeleteByIdSql = {Literal($"delete from {QuoteSonnetDb(entity.TableName)} where {QuoteSonnetDb(key.ColumnName)} = @{key.PropertyName}")};");
             if (insertColumns.Length > 0)
             {
                 builder.AppendLine($"    private const string SqliteInsertSql = {Literal($"insert into {QuoteSqlite(entity.TableName)} ({sqliteInsertColumnNames}) values ({insertParameterNames})")};");
@@ -1341,8 +1351,10 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
                 builder.AppendLine($"    private const string MySqlInsertSql = {Literal($"insert into {QuoteMySql(entity.TableName)} ({mySqlInsertColumnNames}) values ({insertParameterNames})")};");
                 builder.AppendLine($"    private const string NovaDbInsertSql = {Literal($"insert into {QuoteNovaDb(entity.TableName)} ({novaDbInsertColumnNames}) values ({insertParameterNames})")};");
                 builder.AppendLine($"    private const string PureDbInsertSql = {Literal($"insert into {QuotePureDb(entity.TableName)} ({pureDbInsertColumnNames}) values ({insertParameterNames})")};");
+                builder.AppendLine($"    private const string SonnetDbInsertSql = {Literal($"insert into {QuoteSonnetDb(entity.TableName)} ({sonnetDbInsertColumnNames}) values ({insertParameterNames})")};");
                 builder.AppendLine($"    private const string SqliteInsertReturningSql = {Literal($"insert into {QuoteSqlite(entity.TableName)} ({sqliteInsertColumnNames}) values ({insertParameterNames}) returning {sqliteSelectableColumns}")};");
                 builder.AppendLine($"    private const string PureDbInsertReturningSql = {Literal($"insert into {QuotePureDb(entity.TableName)} ({pureDbInsertColumnNames}) values ({insertParameterNames}) returning {pureDbSelectableColumns}")};");
+                builder.AppendLine($"    private const string SonnetDbInsertReturningSql = {Literal($"insert into {QuoteSonnetDb(entity.TableName)} ({sonnetDbInsertColumnNames}) values ({insertParameterNames}) returning {sonnetDbReturningColumns}")};");
                 builder.AppendLine($"    private const string SqlServerInsertReturningSql = {Literal($"insert into {QuoteSqlServer(entity.TableName)} ({sqlServerInsertColumnNames}) output {sqlServerOutputColumns} values ({insertParameterNames})")};");
                 // MySQL has no RETURNING: pair INSERT with a second SELECT in one command.
                 // Identity keys use LAST_INSERT_ID(); assigned keys reuse the bound key parameter.
@@ -1358,6 +1370,7 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
                 builder.AppendLine($"    private const string MySqlUpdateSql = {Literal($"update {QuoteMySql(entity.TableName)} set {mySqlUpdateAssignments} where {QuoteMySql(key.ColumnName)} = @{key.PropertyName}")};");
                 builder.AppendLine($"    private const string NovaDbUpdateSql = {Literal($"update {QuoteNovaDb(entity.TableName)} set {novaDbUpdateAssignments} where {QuoteNovaDb(key.ColumnName)} = @{key.PropertyName}")};");
                 builder.AppendLine($"    private const string PureDbUpdateSql = {Literal($"update {QuotePureDb(entity.TableName)} set {pureDbUpdateAssignments} where {QuotePureDb(key.ColumnName)} = @{key.PropertyName}")};");
+                builder.AppendLine($"    private const string SonnetDbUpdateSql = {Literal($"update {QuoteSonnetDb(entity.TableName)} set {sonnetDbUpdateAssignments} where {QuoteSonnetDb(key.ColumnName)} = @{key.PropertyName}")};");
             }
             builder.AppendLine();
             builder.AppendLine($"    public static async global::System.Threading.Tasks.Task<{entity.FullTypeName}?> GetByIdAsync(global::System.Data.Common.DbConnection connection, {key.TypeName} {ToParameterName(key.PropertyName)}, global::System.Data.Common.DbTransaction? transaction = null, global::System.Threading.CancellationToken cancellationToken = default)");
@@ -1502,6 +1515,7 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
             builder.AppendLine("        global::FlyAotOrm.DbDialectKind.MySql => MySqlSelectByIdSql,");
             builder.AppendLine("        global::FlyAotOrm.DbDialectKind.NovaDb => NovaDbSelectByIdSql,");
             builder.AppendLine("        global::FlyAotOrm.DbDialectKind.PureDb => PureDbSelectByIdSql,");
+            builder.AppendLine("        global::FlyAotOrm.DbDialectKind.SonnetDb => SonnetDbSelectByIdSql,");
             builder.AppendLine("        _ => SqliteSelectByIdSql,");
             builder.AppendLine("    };");
             builder.AppendLine();
@@ -1511,6 +1525,7 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
             builder.AppendLine("        global::FlyAotOrm.DbDialectKind.MySql => MySqlListAllSql,");
             builder.AppendLine("        global::FlyAotOrm.DbDialectKind.NovaDb => NovaDbListAllSql,");
             builder.AppendLine("        global::FlyAotOrm.DbDialectKind.PureDb => PureDbListAllSql,");
+            builder.AppendLine("        global::FlyAotOrm.DbDialectKind.SonnetDb => SonnetDbListAllSql,");
             builder.AppendLine("        _ => SqliteListAllSql,");
             builder.AppendLine("    };");
             builder.AppendLine();
@@ -1520,6 +1535,7 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
             builder.AppendLine("        global::FlyAotOrm.DbDialectKind.MySql => MySqlExistsSql,");
             builder.AppendLine("        global::FlyAotOrm.DbDialectKind.NovaDb => NovaDbExistsSql,");
             builder.AppendLine("        global::FlyAotOrm.DbDialectKind.PureDb => PureDbExistsSql,");
+            builder.AppendLine("        global::FlyAotOrm.DbDialectKind.SonnetDb => SonnetDbExistsSql,");
             builder.AppendLine("        _ => SqliteExistsSql,");
             builder.AppendLine("    };");
             builder.AppendLine();
@@ -1529,6 +1545,7 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
             builder.AppendLine("        global::FlyAotOrm.DbDialectKind.MySql => MySqlCountSql,");
             builder.AppendLine("        global::FlyAotOrm.DbDialectKind.NovaDb => NovaDbCountSql,");
             builder.AppendLine("        global::FlyAotOrm.DbDialectKind.PureDb => PureDbCountSql,");
+            builder.AppendLine("        global::FlyAotOrm.DbDialectKind.SonnetDb => SonnetDbCountSql,");
             builder.AppendLine("        _ => SqliteCountSql,");
             builder.AppendLine("    };");
             builder.AppendLine();
@@ -1538,6 +1555,7 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
             builder.AppendLine("        global::FlyAotOrm.DbDialectKind.MySql => MySqlDeleteByIdSql,");
             builder.AppendLine("        global::FlyAotOrm.DbDialectKind.NovaDb => NovaDbDeleteByIdSql,");
             builder.AppendLine("        global::FlyAotOrm.DbDialectKind.PureDb => PureDbDeleteByIdSql,");
+            builder.AppendLine("        global::FlyAotOrm.DbDialectKind.SonnetDb => SonnetDbDeleteByIdSql,");
             builder.AppendLine("        _ => SqliteDeleteByIdSql,");
             builder.AppendLine("    };");
             if (insertColumns.Length > 0)
@@ -1549,6 +1567,7 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
                 builder.AppendLine("        global::FlyAotOrm.DbDialectKind.MySql => MySqlInsertSql,");
                 builder.AppendLine("        global::FlyAotOrm.DbDialectKind.NovaDb => NovaDbInsertSql,");
                 builder.AppendLine("        global::FlyAotOrm.DbDialectKind.PureDb => PureDbInsertSql,");
+                builder.AppendLine("        global::FlyAotOrm.DbDialectKind.SonnetDb => SonnetDbInsertSql,");
                 builder.AppendLine("        _ => SqliteInsertSql,");
                 builder.AppendLine("    };");
                 builder.AppendLine();
@@ -1559,7 +1578,8 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
                 builder.AppendLine("        global::FlyAotOrm.DbDialectKind.SqlServer => SqlServerInsertReturningSql,");
                 builder.AppendLine("        global::FlyAotOrm.DbDialectKind.MySql => MySqlInsertReturningSql,");
                 builder.AppendLine("        global::FlyAotOrm.DbDialectKind.PureDb => PureDbInsertReturningSql,");
-                builder.AppendLine("        _ => throw new global::System.NotSupportedException(\"InsertReturningAsync is currently generated only for SQLite, PostgreSQL, SQL Server, MySQL and PureDb.\"),");
+                builder.AppendLine("        global::FlyAotOrm.DbDialectKind.SonnetDb => SonnetDbInsertReturningSql,");
+                builder.AppendLine("        _ => throw new global::System.NotSupportedException(\"InsertReturningAsync is currently generated only for SQLite, PostgreSQL, SQL Server, MySQL, PureDb and SonnetDb.\"),");
                 builder.AppendLine("    };");
             }
             if (updateColumns.Length > 0)
@@ -1571,6 +1591,7 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
                 builder.AppendLine("        global::FlyAotOrm.DbDialectKind.MySql => MySqlUpdateSql,");
                 builder.AppendLine("        global::FlyAotOrm.DbDialectKind.NovaDb => NovaDbUpdateSql,");
             builder.AppendLine("        global::FlyAotOrm.DbDialectKind.PureDb => PureDbUpdateSql,");
+            builder.AppendLine("        global::FlyAotOrm.DbDialectKind.SonnetDb => SonnetDbUpdateSql,");
                 builder.AppendLine("        _ => SqliteUpdateSql,");
                 builder.AppendLine("    };");
             }
@@ -1999,6 +2020,9 @@ public sealed class FlyAotOrmGenerator : IIncrementalGenerator
         => "`" + identifier.Replace("`", "``") + "`";
 
     private static string QuotePureDb(string identifier)
+        => "\"" + identifier.Replace("\"", "\"\"") + "\"";
+
+    private static string QuoteSonnetDb(string identifier)
         => "\"" + identifier.Replace("\"", "\"\"") + "\"";
 
     private static string ToCSharpBool(bool value)

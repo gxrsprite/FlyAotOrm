@@ -7,6 +7,7 @@
 - MySQL 补齐真库测试与 `InsertReturningAsync`（多语句 INSERT + `LAST_INSERT_ID()`，identity/assigned 主键均覆盖），新增 [MySQL 适配说明](docs/MySql.zh-CN.md)；本地以 MySQL 8.4.9 + MySqlConnector 2.6.2 实测通过。
 - 新增条件删除：`{Entity}Crud.DeleteAsync(DbConnection, SqlCondition, DbDialectKind, ...)` 与 Repository 的 `DeleteAsync(SqlCondition)` / `DeleteAsync(TKey)`，复用 Query DSL 条件 AST，返回受影响行数；渲染时以真实表名限定列（DELETE 不支持 SELECT 别名）。新增 `DORM014` 诊断与真库测试。
 - 新增 PureDb 方言（`DbDialectKind.PureDb` + `PureDbRenderer` + 生成 CRUD 常量）：纯 .NET 10 嵌入式引擎的 ADO.NET 驱动接入，原生 `RETURNING` 支持 InsertReturning；驱动仅 net10.0，Live 测试按条件编译在 net10.0 运行，见 [PureDb 适配说明](docs/PureDb.zh-CN.md)。
+- 新增 SonnetDb 方言（`DbDialectKind.SonnetDb` + `SonnetDbRenderer` + 生成 CRUD 常量）：关系表经 `SndbConnection` 嵌入/远程双模接入，RETURNING 无别名列清单、裸 `*`、内联 bool 用 TRUE/FALSE；驱动仅 net10.0/net11.0，Live 测试按条件编译在两目标运行，见 [SonnetDb 适配说明](docs/SonnetDb.zh-CN.md)。
 
 ## 1.0.0
 

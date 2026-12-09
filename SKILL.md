@@ -141,7 +141,7 @@ await UserCrud.InsertAsync(connection, user, DbDialectKind.SqlServer);
 await UserCrud.InsertAsync(novaConnection, user, DbDialectKind.NovaDb);
 ```
 
-`InsertReturningAsync` is generated for SQLite, PostgreSQL, SQL Server (via `OUTPUT INSERTED`), MySQL (via a multi-statement INSERT + `LAST_INSERT_ID()`; requires MySqlConnector with multi-statement support) and PureDb (native `RETURNING`). NovaDb does not support it; use `InsertAsync` followed by `GetByIdAsync` with an application-assigned key. PureDb requires a single INTEGER primary key in `[0, 2^40)` and its driver ships net10.0 only; see `docs/PureDb.zh-CN.md`.
+`InsertReturningAsync` is generated for SQLite, PostgreSQL, SQL Server (via `OUTPUT INSERTED`), MySQL (via a multi-statement INSERT + `LAST_INSERT_ID()`; requires MySqlConnector with multi-statement support), PureDb and SonnetDb (native `RETURNING`; SonnetDb RETURNING takes column names without aliases). NovaDb does not support it; use `InsertAsync` followed by `GetByIdAsync` with an application-assigned key. PureDb requires a single INTEGER primary key in `[0, 2^40)` and its driver ships net10.0 only; see `docs/PureDb.zh-CN.md`. SonnetDb relational tables use table-level `PRIMARY KEY (id)` with `INT AUTO_INCREMENT`; its driver ships net10.0/net11.0 only and qualified stars are rejected (bare `*` is rendered); see `docs/SonnetDb.zh-CN.md`.
 
 Generated `ExistsAsync` should use an `exists` SQL shape instead of `count(1)` when only existence is needed.
 

@@ -10,6 +10,7 @@ public static class SqlRenderers
             DbDialectKind.MySql => new MySqlRenderer(options),
             DbDialectKind.NovaDb => new NovaDbRenderer(options),
             DbDialectKind.PureDb => new PureDbRenderer(options),
+            DbDialectKind.SonnetDb => new SonnetDbRenderer(options),
             DbDialectKind.Sqlite => new SqliteRenderer(options),
             _ => throw new ArgumentOutOfRangeException(nameof(dialect), dialect, "Unsupported SQL dialect.")
         };
